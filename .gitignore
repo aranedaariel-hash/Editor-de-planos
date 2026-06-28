@@ -1,0 +1,9 @@
+# Archivos temporales de pruebas/harness
+_*.js
+_check.js
+_harness.js
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
