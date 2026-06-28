@@ -565,13 +565,13 @@ function computeDimensions(){
     texts.push({x:xL+sgn*0.27, y:(a0+a1)/2, ang:-90, str:(a1-a0).toFixed(2), big:true}); };
   // abajo / arriba: ticks en xa, posicionadas en los extremos Y exteriores
   if(xa.length>=2){
-    chainH(exMaxY+DIM_OFF1, xa, exMaxY, +1);  totH(exMaxY+DIM_OFF2, xa[0], xa[xa.length-1], +1);
-    chainH(exMinY-DIM_OFF1, xa, exMinY, -1);  totH(exMinY-DIM_OFF2, xa[0], xa[xa.length-1], -1);
+    chainH(exMaxY+DIM_OFF1, xa, exMaxY, +1);  if(xa.length>2) totH(exMaxY+DIM_OFF2, xa[0], xa[xa.length-1], +1);
+    chainH(exMinY-DIM_OFF1, xa, exMinY, -1);  if(xa.length>2) totH(exMinY-DIM_OFF2, xa[0], xa[xa.length-1], -1);
   }
   // izquierda / derecha: ticks en ya, posicionadas en los extremos X exteriores
   if(ya.length>=2){
-    chainV(exMinX-DIM_OFF1, ya, exMinX, -1);  totV(exMinX-DIM_OFF2, ya[0], ya[ya.length-1], -1);
-    chainV(exMaxX+DIM_OFF1, ya, exMaxX, +1);  totV(exMaxX+DIM_OFF2, ya[0], ya[ya.length-1], +1);
+    chainV(exMinX-DIM_OFF1, ya, exMinX, -1);  if(ya.length>2) totV(exMinX-DIM_OFF2, ya[0], ya[ya.length-1], -1);
+    chainV(exMaxX+DIM_OFF1, ya, exMaxX, +1);  if(ya.length>2) totV(exMaxX+DIM_OFF2, ya[0], ya[ya.length-1], +1);
   }
   return {lines, texts};
 }
@@ -1004,6 +1004,12 @@ function exportPDF(){
   const polyFill=pts=>{ pts.forEach((p,i)=> cs+=`${f(p[0])} ${f(Yf(p[1]))} ${i?'l':'m'}\n`); cs+='h f\n'; };
   const rectFD=(x,y,w,h)=>{ cs+=`${f(x)} ${f(Yf(y+h))} ${f(w)} ${f(h)} re B\n`; };
   const rectS=(x,y,w,h)=>{ cs+=`${f(x)} ${f(Yf(y+h))} ${f(w)} ${f(h)} re S\n`; };
+  const ell=(cx,cy,rx,ry,op)=>{ const k=0.5523, ox=rx*k, oy=ry*k;
+    cs+=`${f(cx)} ${f(Yf(cy-ry))} m\n`;
+    cs+=`${f(cx+ox)} ${f(Yf(cy-ry))} ${f(cx+rx)} ${f(Yf(cy-oy))} ${f(cx+rx)} ${f(Yf(cy))} c\n`;
+    cs+=`${f(cx+rx)} ${f(Yf(cy+oy))} ${f(cx+ox)} ${f(Yf(cy+ry))} ${f(cx)} ${f(Yf(cy+ry))} c\n`;
+    cs+=`${f(cx-ox)} ${f(Yf(cy+ry))} ${f(cx-rx)} ${f(Yf(cy+oy))} ${f(cx-rx)} ${f(Yf(cy))} c\n`;
+    cs+=`${f(cx-rx)} ${f(Yf(cy-oy))} ${f(cx-ox)} ${f(Yf(cy-ry))} ${f(cx)} ${f(Yf(cy-ry))} c\n${op}\n`; };
   const escT=s=>String(s).replace(/[Ā-￿]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
   function txt(str,x,y,size,align,angDeg){
     const th=angDeg? -angDeg*Math.PI/180 : 0, co=Math.cos(th), si=Math.sin(th);
@@ -1054,10 +1060,28 @@ function exportPDF(){
       polyline(st.pts.map(p=>[X(p[0]),Y(p[1])])); }
     dash(null);
   }
-  // símbolos (caja simple)
+  // símbolos (formas reales, igual que en pantalla)
   for(const it of state.items){ if(it.kind!=='symbol'||layerHidden(SYMBOLS[it.sym].layer)) continue;
-    const s=SYMBOLS[it.sym]; setS(LAYERS[s.layer].color); setF('#ffffff'); lw(0.8);
-    rectFD(X(it.x-s.w/2),Y(it.y-s.h/2),s.w*sc,s.h*sc);
+    const s=SYMBOLS[it.sym], w=s.w, h=s.h, x=it.x, y=it.y;
+    setS(LAYERS[s.layer].color); setF('#ffffff'); lw(0.9);
+    if(it.sym==='inodoro'){
+      rectFD(X(x-w/2), Y(y+h/2-0.18), w*sc, 0.18*sc);
+      ell(X(x), Y(y-0.05), (w/2)*sc, ((h-0.18)/2)*sc, 'B');
+    } else if(it.sym==='lavabo'||it.sym==='pileta'){
+      rectFD(X(x-w/2), Y(y-h/2), w*sc, h*sc);
+      ell(X(x), Y(y), (w*0.32)*sc, (h*0.3)*sc, 'S');
+    } else if(it.sym==='luzboca'){
+      ell(X(x), Y(y), (w/2)*sc, (w/2)*sc, 'B');
+      seg(X(x-w/2),Y(y),X(x+w/2),Y(y)); seg(X(x),Y(y-w/2),X(x),Y(y+w/2));
+    } else if(it.sym==='llave'){
+      ell(X(x), Y(y), (w/2)*sc, (w/2)*sc, 'B'); seg(X(x),Y(y),X(x+w*0.45),Y(y-w*0.45));
+    } else if(it.sym==='gasart'){
+      rectFD(X(x-w/2), Y(y-h/2), w*sc, h*sc);
+      ell(X(x-w*0.18), Y(y-h*0.15), 0.07*sc, 0.07*sc, 'S');
+      ell(X(x+w*0.18), Y(y-h*0.15), 0.07*sc, 0.07*sc, 'S');
+    } else {
+      rectFD(X(x-w/2), Y(y-h/2), w*sc, h*sc);
+    }
   }
   // rótulo de ancho de muro (cm) repetido, por encima de las aberturas
   if(!layerHidden('muros') && !layerHidden('cotas')){ setF('#3a342c');
