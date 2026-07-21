@@ -7,3 +7,6 @@ _harness.js
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Backup local del pre-rediseño (los originales ya están en la historia de git)
+_backup_pre_planopro/
